@@ -20,7 +20,9 @@ npm run build:preview  # one self-contained file at preview/index.html, for shar
 | Home | Night sky with fairy lights and hanging flowers. Tap the see-through can and a spoon digs out its layers. |
 | Menu and dish pages | Photo and list views, search in English, Hindi and Hinglish. |
 | Find my can | A short quiz that ranks the desserts and says why. |
-| Tray | Opens WhatsApp with the order already typed. The customer presses send. |
+| Table ordering | Each of the 7 tables has its own QR (`/q/<code>`, listed in `src/data/business.ts`). The order goes to the counter and the guest gets a token such as CC-001. Without Supabase, the tray falls back to a typed WhatsApp order. |
+| WhatsApp updates | The guest taps the button and messages first, then the counter's buttons send updates through MagnetMation (`api/notify.ts`). |
+| Google review | Every guest is asked the same way once the order is ready. Never offer a reward for a review: Google forbids it. |
 | Review helper | Turns what the customer picked into a draft they can edit and copy. |
 | Counter (`/counter`) | Order tokens and a kitchen screen. Needs Supabase, see [ORDERING_SETUP.md](ORDERING_SETUP.md). |
 | Languages | English, हिन्दी, Hinglish. |
@@ -32,8 +34,7 @@ npm run build:preview  # one self-contained file at preview/index.html, for shar
 - **Photos:** `public/shop/`. Dessert pictures are drawings from `src/components/CanArt.tsx`.
 
 ## Needed from the owner
-- [ ] Prices for pasta, momos, burgers, sandwiches and cold coffee. Until then they show "Ask price" and can't be added to the tray.
-- [ ] Name and price of the can hidden behind the tree on the menu board photo.
-- [ ] Address, opening hours and Google listing.
-- [ ] Veg, egg and allergen details. The site makes no claim today.
-- [ ] The real web address, for printed QR codes.
+- [ ] Prices for Red Velvet Mousse and Chocolate Mousse (blank on the printed card).
+- [ ] Which unmarked items are veg, and whether the desserts contain egg.
+- [ ] Which desserts count as "regular" in Coco Duo.
+- [ ] Opening hours. Claim the Google listing (it shows as not verified).

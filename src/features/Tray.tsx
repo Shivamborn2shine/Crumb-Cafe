@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowRight,
-  Gift,
   Minus,
   Plus,
   ShoppingBag,
@@ -13,7 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import { useTray, MAX_QTY } from '../lib/tray';
-import { findVariant, tx } from '../data/menu';
+import { findVariant, needsFlavours, tx } from '../data/menu';
+import { tableLabel } from '../data/business';
 import { useI18n } from '../i18n/I18n';
 import { formatINR } from '../lib/money';
 import { artBg, DishArt, FoodArt } from '../components/FoodArt';
@@ -61,7 +61,6 @@ export default function Tray() {
     getPricePaise,
     orderingEnabled,
     pauseMessage,
-    storeSettings,
   } = useTray();
   const { t, lang } = useI18n();
   const nav = useNavigate();
@@ -77,7 +76,7 @@ export default function Tray() {
   const [manualOrderType, setManualOrderType] = useState<OrderType>('dine_in');
   const [manualTableNo, setManualTableNo] = useState('');
   const [note, setNote] = useState('');
-  const [marketingConsent, setMarketingConsent] = useState(true);
+  const [marketingConsent, setMarketingConsent] = useState(false);
   const [boostOpen, setBoostOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -103,17 +102,12 @@ export default function Tray() {
 
   const entries = Object.entries(lines);
   const hasUnavailable = unavailable.length > 0;
+  const comboInTray = entries.some(([id]) => needsFlavours(id));
 
   const suggestions = useMemo(
     () => getCompanionSuggestions(Object.keys(lines), isAvailable, getPricePaise, 3),
     [lines, isAvailable, getPricePaise]
   );
-
-  const perkEligible =
-    storeSettings.perk_enabled &&
-    storeSettings.perk_discount_paise > 0 &&
-    totalPaise >= storeSettings.perk_min_order_paise;
-  const perkShortfall = Math.max(0, storeSettings.perk_min_order_paise - totalPaise);
 
   const openConfirmStep = (e: FormEvent) => {
     e.preventDefault();
@@ -134,6 +128,11 @@ export default function Tray() {
     }
     if (!normalizeMobile(mobile)) {
       setErrorMsg('Please enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    if (comboInTray && note.trim().length < 3) {
+      setErrorMsg(t('flav_missing'));
+      document.getElementById('ord-note')?.focus();
       return;
     }
     setBoostOpen(true);
@@ -313,14 +312,6 @@ export default function Tray() {
               </motion.span>
             </div>
             <DemoBadge className="mt-2" />
-            {storeSettings.perk_enabled && storeSettings.perk_discount_paise > 0 && (
-              <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber/20 px-3 py-1 text-xs font-bold text-[#6B3F06]">
-                <Gift className="h-3.5 w-3.5" />
-                {perkEligible
-                  ? `Get ${formatINR(storeSettings.perk_discount_paise)} off at counter after your meal review!`
-                  : `Add ${formatINR(perkShortfall)} more to qualify for ${formatINR(storeSettings.perk_discount_paise)} post-meal review off`}
-              </div>
-            )}
             {isSupabaseConfigured && <p className="mt-2 text-xs text-brown">{t('show_staff')}</p>}
             <div className="mt-3 flex gap-2">
               <Link to="/menu" className="btn-ghost flex-1">+ {t('nav_menu')}</Link>
@@ -379,7 +370,7 @@ export default function Tray() {
                   <span>
                     {overrideTakeaway
                       ? t('ord_takeaway')
-                      : `${t('ord_table')} ${qrTable}`}
+                      : tableLabel(qrTable)}
                   </span>
                   {!overrideTakeaway && (
                     <span className="rounded-full bg-paper px-2 py-0.5 text-[10px] font-extrabold text-brown">
@@ -441,7 +432,7 @@ export default function Tray() {
                               : 'border-line bg-cream text-char'
                           }`}
                         >
-                          {tb}
+                          {tableLabel(tb)}
                         </button>
                       ))}
                     </div>
@@ -495,7 +486,7 @@ export default function Tray() {
             {/* Kitchen note */}
             <div>
               <label htmlFor="ord-note" className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-brown">
-                {t('ord_note')}
+                {comboInTray ? `${t('flav_label')} *` : t('ord_note')}
               </label>
               <textarea
                 id="ord-note"
@@ -503,7 +494,7 @@ export default function Tray() {
                 maxLength={250}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder={t('ord_note_ph')}
+                placeholder={comboInTray ? t('flav_ph') : t('ord_note_ph')}
                 className="w-full resize-none rounded-2xl border border-line bg-cream/60 px-4 py-2.5 text-[15px] outline-none focus:border-red"
               />
             </div>
@@ -573,7 +564,7 @@ export default function Tray() {
                   <h2 className="h-display text-2xl leading-tight">Confirm your order</h2>
                   <p className="mt-0.5 text-xs font-semibold text-brown">
                     {effectiveOrderType === 'dine_in'
-                      ? `Dine-in${effectiveTableNo ? ` · ${effectiveTableNo}` : ''}`
+                      ? `Dine-in${effectiveTableNo ? ` · ${tableLabel(effectiveTableNo)}` : ''}`
                       : 'Takeaway'}{' '}
                     · {customerName.trim()} · {count} item{count === 1 ? '' : 's'}
                   </p>
@@ -587,21 +578,6 @@ export default function Tray() {
                   <X className="h-5 w-5" />
                 </button>
               </div>
-
-              {/* Post-meal review perk teaser (info only — verified after eating at counter) */}
-              {storeSettings.perk_enabled && storeSettings.perk_discount_paise > 0 && (
-                <div className="mt-4 rounded-2xl border border-amber/60 bg-amber/15 p-3.5 text-[#6B3F06]">
-                  <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider">
-                    <Gift className="h-4 w-4" />
-                    <span>Post-Meal Review Perk · {formatINR(storeSettings.perk_discount_paise)} Off</span>
-                  </div>
-                  <p className="mt-1 text-xs font-bold leading-snug">
-                    {perkEligible
-                      ? `Enjoy your meal first! After eating, we’ll send a quick WhatsApp review link — show your posted review + code at the counter to get ${formatINR(storeSettings.perk_discount_paise)} off.`
-                      : `Add ${formatINR(perkShortfall)} more to unlock ${formatINR(storeSettings.perk_discount_paise)} off at the counter after your post-meal review!`}
-                  </p>
-                </div>
-              )}
 
               {/* Smart Pairing Suggestions */}
               {suggestions.length > 0 && (

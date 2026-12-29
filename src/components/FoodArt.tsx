@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Art, Dish } from '../data/menu';
 import { CanArt, LOOK } from './CanArt';
+import { Bowl, Cup, Fries, Mojito } from './KitchenArt';
 
 /* Stylised brand illustrations, NOT photos of actual dishes. Solid fills only: shared gradient ids across inline SVGs render black on iOS Safari. */
 
@@ -59,11 +60,11 @@ function BurgerLayerG({ layer, patty = 'veg', spicy }: { layer: BurgerLayer; pat
       );
   }
 }
-function Burger() {
+function Burger({ patty }: { patty?: string }) {
   return (
     <g>
       <ellipse cx="120" cy="212" rx="96" ry="7" fill="#3A1B12" opacity=".14" />
-      {BURGER_LAYERS.map((l) => <BurgerLayerG key={l} layer={l} />)}
+      {BURGER_LAYERS.map((l) => <BurgerLayerG key={l} layer={l} patty={patty} />)}
     </g>
   );
 }
@@ -148,17 +149,22 @@ export function FoodArt({ art, className, title }: { art: Art; className?: strin
   return (
     <svg viewBox="0 0 240 220" className={className} role="img" aria-label={title ?? 'Illustration'}>
       {art.kind === 'can' && <CanArt flavour={art.flavour} />}
-      {art.kind === 'burger' && <Burger />}
-      {art.kind === 'momo' && <Momo style="steamed" />}
+      {art.kind === 'combo' && art.flavours.map((f, i, all) => { const k = all.length === 2 ? 0.62 : 0.47; return <g key={f} transform={`translate(${all.length === 2 ? -14 + i * 106 : -14 + i * 76} ${214 * (1 - k) - 4}) scale(${k})`}><CanArt flavour={f} garnish={false} /></g>; })}
+      {art.kind === 'burger' && <Burger patty={art.patty} />}
+      {art.kind === 'momo' && <Momo style={art.style ?? 'steamed'} />}
       {art.kind === 'sandwich' && <Sandwich />}
       {art.kind === 'pasta' && <Pasta />}
       {art.kind === 'coldcoffee' && <ColdCoffee />}
+      {art.kind === 'fries' && <Fries style={art.style} />}
+      {art.kind === 'bowl' && <Bowl fill={art.fill} />}
+      {art.kind === 'cup' && <Cup drink={art.drink} />}
+      {art.kind === 'mojito' && <Mojito flavour={art.flavour} />}
     </svg>
   );
 }
 
 /** Flat backdrop behind a dish: cans take their flavour's colour, the rest their section's. */
-export const artBg = (d: Pick<Dish, 'art' | 'category'>) => (d.art.kind === 'can' ? LOOK[d.art.flavour].tint : d.category === 'sips' ? '#BFDDF2' : '#FCE0AE');
+export const artBg = (d: Pick<Dish, 'art' | 'category'>) => (d.art.kind === 'can' ? LOOK[d.art.flavour].tint : d.art.kind === 'combo' ? '#FBC5C9' : ['coffee', 'tea', 'beverages'].includes(d.category) ? '#BFDDF2' : '#FCE0AE');
 
 /** A dish's picture: the real photo when there is one, otherwise the drawn SVG (also if the photo fails to load). */
 export function DishArt({ dish, className = '', title, eager }: { dish: Pick<Dish, 'art' | 'image' | 'name'>; className?: string; title?: string; eager?: boolean }) {

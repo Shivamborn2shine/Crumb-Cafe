@@ -13,6 +13,7 @@ export const LOOK: Record<Flavour, FlavourLook> = {
   blueberry: { crumb: '#33203F', crumb2: '#54356B', cream: '#FBEEE6', dot: '#4A2E5E', topping: 'berries', tint: '#C9D6F5', glow: '#93ABEA' },
   kitkat: { crumb: '#5A2016', crumb2: '#86301F', cream: '#EDA883', dot: '#4A170F', topping: 'fingers', tint: '#F8BFAE', glow: '#F28C74' },
   biscoff: { crumb: '#A9501F', crumb2: '#C97636', cream: '#FBE6CB', dot: '#B9652B', topping: 'biscuit', tint: '#FAD9A4', glow: '#F5B961' },
+  oreo: { crumb: '#241A1A', crumb2: '#453433', cream: '#FBF3EA', dot: '#241A1A', topping: 'chunks', tint: '#DDD3D6', glow: '#B9A9AE' },
   chococup: { crumb: '#42190F', crumb2: '#6A2C1B', cream: '#F8D9CC', dot: '#3A160D', topping: 'flakes', tint: '#F0CFC6', glow: '#DE9A8A', cup: true },
   redvelvet: { crumb: '#9E1B2B', crumb2: '#C53342', cream: '#FFF0EC', dot: '#B52536', topping: 'velvet', tint: '#F9B9C3', glow: '#F47C90', cup: true },
 };

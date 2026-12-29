@@ -26,7 +26,6 @@ import {
   isActiveStatus,
   istDateString,
   maskMobile,
-  validateOrderPayload,
   type FeedbackItem,
   type LiveMenuItem,
   type OrderItem,
@@ -89,39 +88,6 @@ export function getLatestActiveOrder(): RecentOrderRef | null {
   return getRecentOrders().find((o) => (o.order_date === today || isActiveStatus(o.status)) && isActiveStatus(o.status)) ?? null;
 }
 
-function mapRpcErrorMessage(message: string): { code: string; message: string } {
-  if (message.includes('ORDERING_PAUSED')) {
-    return { code: 'ordering_paused', message: 'Online ordering is temporarily paused. Please order at the counter.' };
-  }
-  if (message.includes('RATE_LIMITED')) {
-    return { code: 'rate_limited', message: 'Please wait 30 seconds before placing another order.' };
-  }
-  if (message.includes('MAX_ACTIVE_ORDERS')) {
-    return { code: 'max_active_orders', message: 'This mobile number already has 3 active orders. Please wait for one to finish.' };
-  }
-  if (message.includes('ITEM_UNAVAILABLE')) {
-    const item = message.split('ITEM_UNAVAILABLE:')[1]?.trim() || 'An item';
-    return { code: 'item_unavailable', message: `${item} is currently sold out. Please remove it from your tray and try again.` };
-  }
-  if (message.includes('INVALID_ITEMS')) {
-    return { code: 'invalid_items', message: 'Some items in your tray are invalid. Please refresh the menu and try again.' };
-  }
-  if (message.includes('INVALID_INPUT')) {
-    return { code: 'invalid_input', message: 'Please check your name, mobile number, and order details.' };
-  }
-  return { code: 'order_failed', message: message || 'Could not place order. Please try again.' };
-}
-
-function getDeviceKey(): string {
-  const existing = store.get<string>('deviceKey');
-  if (existing) return existing;
-  const created =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? `dev:${crypto.randomUUID()}`
-      : `dev:${Math.random().toString(36).slice(2)}-${Date.now()}`;
-  store.set('deviceKey', created);
-  return created;
-}
 
 export async function placeOrder(input: PlaceOrderInput): Promise<OrderRecord> {
   if (!isSupabaseConfigured || !supabase) {
@@ -135,79 +101,34 @@ export async function placeOrder(input: PlaceOrderInput): Promise<OrderRecord> {
     }
   }
 
-  // Try /api/orders first (gets real client IP hashing on Vercel).
-  // Automatically fall back to direct Supabase RPC when /api/orders isn't mounted (e.g. Vite dev server)
-  // or isn't configured with SUPABASE_SECRET_KEY.
-  let shouldFallback = false;
+  // Orders go only through our server: it holds the key that may place orders and applies the limits.
+  let res: Response;
   try {
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    });
-    const contentType = res.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      const body = (await res.json().catch(() => ({}))) as {
-        status?: string;
-        order?: OrderRecord;
-        error?: { code?: string; message?: string };
-      };
-      if (res.ok && body.order) {
-        saveRecentOrder(body.order);
-        return body.order;
-      }
-      const code = body.error?.code ?? '';
-      if (
-        code === 'ordering_not_configured' ||
-        res.status === 404 ||
-        res.status === 405 ||
-        res.status >= 500
-      ) {
-        shouldFallback = true;
-      } else {
-        throw new OrderApiError(
-          code || 'order_failed',
-          body.error?.message ?? 'Could not place order. Please try again.'
-        );
-      }
-    } else {
-      shouldFallback = true;
-    }
-  } catch (err) {
-    if (err instanceof OrderApiError) throw err;
-    shouldFallback = true;
+    res = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+  } catch {
+    throw new OrderApiError('offline', 'No connection. Check your internet and tap again — you will not be charged twice or get two orders.');
   }
-
-  if (!shouldFallback) {
-    throw new OrderApiError('order_failed', 'Could not place order. Please try again.');
+  const body = (await res.json().catch(() => ({}))) as { order?: OrderRecord; error?: { code?: string; message?: string } };
+  if (!res.ok || !body.order) {
+    throw new OrderApiError(body.error?.code ?? 'order_failed', body.error?.message ?? 'Could not place order. Please try again or order at the counter.');
   }
+  saveRecentOrder(body.order);
+  return body.order;
+}
 
-  const validation = validateOrderPayload(input);
-  if (!validation.ok) {
-    throw new OrderApiError('invalid_input', validation.message);
-  }
-  const d = validation.data;
-  const { data, error } = await supabase.rpc('place_order', {
-    p_idempotency_key: d.idempotencyKey,
-    p_customer_name: d.customerName,
-    p_mobile: d.mobile,
-    p_order_type: d.orderType,
-    p_table_no: d.tableNo,
-    p_note: d.note,
-    p_items: d.items,
-    p_ip_hash: getDeviceKey(),
-    p_claim_perk: d.claimPerk,
-    p_marketing_consent: d.marketingConsent,
-  });
+/** Remembers that the guest asked for WhatsApp updates; the server only messages guests who did. */
+export async function markWhatsAppRequested(orderId: string): Promise<void> {
+  if (!supabase) return;
+  await supabase.rpc('request_whatsapp_updates', { p_order_id: orderId });
+}
 
-  if (error || !data) {
-    const mapped = mapRpcErrorMessage(error?.message || '');
-    throw new OrderApiError(mapped.code, mapped.message);
-  }
-
-  const order = data as OrderRecord;
-  saveRecentOrder(order);
-  return order;
+/** Asks our server to send this order's current status on WhatsApp (staff only). Never blocks the counter. */
+async function notifyWhatsApp(orderId: string): Promise<void> {
+  try {
+    const token = (await supabase?.auth.getSession())?.data.session?.access_token;
+    if (!token) return;
+    await fetch('/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ orderId }) });
+  } catch { /* the counter still has its manual WhatsApp button */ }
 }
 
 export async function placeCounterOrder(input: PlaceCounterOrderInput): Promise<OrderRecord> {
@@ -517,6 +438,7 @@ export async function updateCounterOrder(
 
   if (error || !data) throw new OrderApiError('update_failed', error?.message ?? 'Could not update order.');
   void broadcastOrderUpdate(orderId);
+  if (patch.status) void notifyWhatsApp(orderId);
   return mapStaffRow(data as unknown as RawOrderRow);
 }
 

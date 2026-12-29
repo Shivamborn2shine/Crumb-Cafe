@@ -3,9 +3,9 @@
  * Turns the guest's OWN selections into a natural review via Groq.
  * Server-only key. Returns { status: 'ok', review } or an error; the client falls back to its local composer.
  */
-import { dishById, tx, type Lang } from '../src/data/menu';
-import { ALL_CHIPS, BAD, CLOSERS, GOOD, HIGHLIGHTS, MOODS } from '../src/data/reviewChips';
-import { business } from '../src/data/business';
+import { dishById, tx, type Lang } from '../src/data/menu.js';
+import { ALL_CHIPS, BAD, CLOSERS, GOOD, HIGHLIGHTS, MOODS } from '../src/data/reviewChips.js';
+import { business } from '../src/data/business.js';
 
 type Req = { method?: string; body?: unknown; headers: Record<string, string | string[] | undefined> };
 type Res = { status: (n: number) => Res; json: (b: unknown) => void; setHeader: (k: string, v: string) => void };

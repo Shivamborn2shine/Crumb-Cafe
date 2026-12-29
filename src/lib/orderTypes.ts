@@ -3,6 +3,7 @@
  * No browser-only globals here so Vercel serverless Node functions can import directly.
  */
 import { dishes, findVariant } from '../data/menu';
+import { TABLES, business, tableLabel } from '../data/business';
 
 export type OrderStatus = 'received' | 'preparing' | 'ready' | 'completed' | 'cancelled';
 export type PaymentStatus = 'unpaid' | 'paid';
@@ -42,6 +43,7 @@ export interface OrderRecord {
   review_code?: string;
   review_submitted_at?: string | null;
   review_verified?: boolean;
+  wa_updates?: boolean;
   cancel_reason: string;
   accepted_at?: string | null;
   ready_at?: string | null;
@@ -145,7 +147,7 @@ export interface FeedbackItem {
 export const ORDER_EXPIRE_MINUTES = 15;
 export const MAX_ACTIVE_PER_MOBILE = 3;
 export const RATE_LIMIT_SECONDS = 30;
-export const TABLE_OPTIONS = ['T-01', 'T-02', 'T-03', 'T-04'];
+export const TABLE_OPTIONS = TABLES;
 export const CANCEL_REASONS = [
   'Customer did not confirm',
   'Item sold out',
@@ -303,6 +305,12 @@ export function validateOrderPayload(input: unknown): ValidationResult {
   };
 }
 
+/** Opens WhatsApp with a ready message. MagnetMation auto-replies to "my order is CC-…". */
+export function buildOrderUpdatesUrl(token: string, orderType: string, tableNo: string): string {
+  const where = orderType === 'dine_in' ? (tableNo ? ` (${tableLabel(tableNo)})` : '') : ' (Takeaway)';
+  return `https://wa.me/${business.orderWhatsapp}?text=${encodeURIComponent(`Hi Coco Crumb! My order is ${token}${where}. Please send me updates here.`)}`;
+}
+
 export function buildCustomerWhatsAppUrl(
   mobile: string,
   tokenCode: string,
@@ -333,8 +341,7 @@ export function buildCustomerWhatsAppUrl(
  */
 export function buildReviewInviteWhatsAppUrl(
   order: OrderRecord,
-  origin: string,
-  discountPaise: number
+  origin: string
 ): string {
   const clean = normalizeMobile(order.mobile ?? '');
   if (!clean) return '';
@@ -360,26 +367,15 @@ export function buildReviewInviteWhatsAppUrl(
     ? `${baseOrigin}/review?dishes=${encodeURIComponent(dishIds.join(','))}&from=order&token=${encodeURIComponent(token)}&orderId=${encodeURIComponent(order.id)}`
     : `${baseOrigin}/review?orderId=${encodeURIComponent(order.id)}&token=${encodeURIComponent(token)}`;
 
-  const discountRupees = Math.max(0, Math.round(discountPaise / 100));
-  const rewardLine =
-    discountRupees > 0
-      ? `Take a few seconds to share your honest feedback and get *₹${discountRupees} OFF your bill!* 🎉`
-      : 'Take a few seconds to share your honest feedback! 🎉';
 
   const text = [
     `Hey ${name}! 💛`,
     '',
     `How was your *${dishSummary}* at Coco Crumb Cafe?`,
     '',
-    rewardLine,
-    '',
-    `⭐ Review here: ${reviewUrl}`,
-    '',
-    discountRupees > 0
-      ? `Show your submitted review and code *${token}* at the counter to claim your reward.`
-      : `Thank you for dining with us (${token})!`,
+    'If you have a minute, please share your honest feedback, good or bad:',
+    reviewUrl,
   ].join('\n');
-
   return `https://wa.me/91${clean}?text=${encodeURIComponent(text)}`;
 }
 
@@ -413,10 +409,12 @@ export function getCompanionSuggestions(
   // Offer what the tray is missing: a small cup next to a can, a fruity can next to chocolate, and so on.
   const hasTag = (tag: string) => dishes.some((d) => inTrayDishes.has(d.id) && d.tags.includes(tag));
   const candidateIds: { dishId: string; variantId: string; reason: string }[] = [];
-  if (!inTrayCats.has('cups')) candidateIds.push({ dishId: 'd2', variantId: 'd2-r', reason: 'A small one to share' }, { dishId: 'd1', variantId: 'd1-r', reason: 'Little chocolate fix' });
-  if (!hasTag('fruity')) candidateIds.push({ dishId: 'c2', variantId: 'c2-r', reason: 'Something fruity' });
-  if (!hasTag('chocolatey')) candidateIds.push({ dishId: 'c1', variantId: 'c1-r', reason: 'Something chocolatey' });
-  candidateIds.push({ dishId: 'c5', variantId: 'c5-r', reason: 'For the biscuit lovers' }, { dishId: 'c4', variantId: 'c4-r', reason: 'Extra crunch' });
+  const hasCat = (...cats: string[]) => cats.some((c) => inTrayCats.has(c));
+  if (!hasCat('cans', 'combos')) candidateIds.push({ dishId: 'c1', variantId: 'c1-r', reason: 'Our signature can' });
+  if (!hasCat('coffee', 'tea', 'beverages')) candidateIds.push({ dishId: 'e2', variantId: 'e2-r', reason: 'Goes with everything' });
+  if (!hasCat('fries')) candidateIds.push({ dishId: 'f2', variantId: 'f2-r', reason: 'Great to share' });
+  if (!hasTag('fruity')) candidateIds.push({ dishId: 'c3', variantId: 'c3-r', reason: 'Something fruity' });
+  candidateIds.push({ dishId: 'c6', variantId: 'c6-r', reason: 'Extra crunch' }, { dishId: 'm1', variantId: 'm1-r', reason: 'Warm bite' });
 
   const out: CompanionSuggestion[] = [];
   const seen = new Set<string>();
@@ -444,7 +442,6 @@ export function getCompanionSuggestions(
 export type CustomerSegment =
   | 'all'
   | 'cans'
-  | 'cups'
   | 'bites'
   | 'sips'
   | 'vip'
@@ -478,9 +475,8 @@ export interface CustomerProfile {
 export const SEGMENT_LABELS: Record<CustomerSegment, string> = {
   all: 'All Guests',
   cans: 'Can Collectors',
-  cups: 'Cup Lovers',
   bites: 'Cafe Bites',
-  sips: 'Cold Coffee',
+  sips: 'Coffee & Sips',
   vip: 'Repeat VIPs (3+)',
   winback: 'Win-Back (14d+)',
   opted_in: 'WhatsApp Opt-In',
@@ -489,7 +485,6 @@ export const SEGMENT_LABELS: Record<CustomerSegment, string> = {
 export const SEGMENT_TEMPLATES: Record<CustomerSegment, string> = {
   all: 'Hey {name}! Sweet tooth acting up? There’s a {dish} waiting for you at Coco Crumb Cafe.',
   cans: 'Hey {name}! Fresh cans are on the shelf at Coco Crumb Cafe, and your {dish} is one of them. Coming by today?',
-  cups: 'Hi {name}! A small {dish} after dinner? Coco Crumb Cafe has yours ready.',
   bites: 'Hey {name}! Hungry before dessert? {dish} is on at Coco Crumb Cafe today.',
   sips: 'Hey {name}! {dish} under the fairy lights at Coco Crumb Cafe this evening?',
   vip: 'Hey {name}! Thank you for being one of our favourite regulars at Coco Crumb Cafe ❤️ Your {dish} is always here for you.',
@@ -614,7 +609,10 @@ export function buildCustomerProfiles(orders: OrderRecord[], now: Date = new Dat
     );
 
     const segments: CustomerSegment[] = ['all'];
-    for (const cat of ['cans', 'cups', 'bites', 'sips'] as const) if (entry.catCounts.has(cat)) segments.push(cat);
+    const bought = (...cats: string[]) => cats.some((c) => entry.catCounts.has(c));
+    if (bought('cans', 'combos')) segments.push('cans');
+    if (bought('momos', 'burgers', 'fries', 'pasta', 'maggi', 'sandwiches')) segments.push('bites');
+    if (bought('coffee', 'tea', 'beverages')) segments.push('sips');
     if (entry.visits >= 3) segments.push('vip');
     if (entry.visits > 0 && daysSinceLastVisit >= 14) segments.push('winback');
     if (entry.consent) segments.push('opted_in');

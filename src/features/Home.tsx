@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, Clock, Instagram, MapPin, MessageCircle, Phone, Share2 } from 'lucide-react';
 import { useI18n } from '../i18n/I18n';
-import { business, hasGoogleListing, prettyPhone } from '../data/business';
-import { dishes, pricedDishes, tx, type Dish, type Flavour } from '../data/menu';
+import { business, hasGoogleListing, prettyPhone, tableLabel } from '../data/business';
+import { canDishes, dishById, tx, type Dish, type Flavour } from '../data/menu';
 import { DishArt, FoodArt, artBg } from '../components/FoodArt';
 import { LOOK } from '../components/CanArt';
 import { DigCan } from '../components/DigCan';
@@ -14,10 +14,12 @@ import { asset } from '../lib/asset';
 import { getTable } from '../lib/table';
 import { formatINR } from '../lib/money';
 import { useTray } from '../lib/tray';
-import { askPriceLink, waLink } from '../lib/whatsapp';
+import { waLink } from '../lib/whatsapp';
 import { startGoogleReview } from '../lib/googleReview';
 
-const CANS = pricedDishes();
+const CANS = canDishes();
+/** One of each from the kitchen; the full list is on the menu. */
+const KITCHEN = ['m1', 'b2', 'f2', 's1', 'g3'];
 const flavourOf = (d: Dish) => (d.art as { kind: 'can'; flavour: Flavour }).flavour;
 
 export default function Home() {
@@ -27,7 +29,7 @@ export default function Home() {
     <>
       <Hero />
       <section className="mx-auto max-w-6xl px-4 pb-10 pt-3 sm:pb-14">
-        {table && <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-paper px-4 py-2 text-sm font-bold shadow-card"><span className="h-2 w-2 rounded-full bg-red" />{t('table_at')} <span className="text-red">{table}</span></p>}
+        {table && <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-paper px-4 py-2 text-sm font-bold shadow-card"><span className="h-2 w-2 rounded-full bg-red" />{t('table_at')} <span className="text-red">{tableLabel(table)}</span></p>}
         <QuickActions />
       </section>
       <Shelf />
@@ -154,7 +156,7 @@ function QuickActions() {
   );
 }
 
-/** All seven priced desserts standing on wooden shelves against the cafe's butter-yellow wall. */
+/** The priced dessert cans standing on wooden shelves against the cafe's butter-yellow wall. */
 function Shelf() {
   const { t, lang } = useI18n();
   const { getPricePaise } = useTray();
@@ -196,7 +198,7 @@ const Plank = () => <div aria-hidden><div className="h-2.5 bg-[#B97A4B]" /><div 
 
 function Kitchen() {
   const { t, lang } = useI18n();
-  const items = dishes.filter((d) => d.askPrice);
+  const items = KITCHEN.map((id) => dishById(id)!);
   return (
     <section className="bg-rose">
       <CloudEdge color="#F9E0B0" flip className="-mt-px" />
@@ -206,10 +208,10 @@ function Kitchen() {
         <ul className="mt-7 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-5">
           {items.map((d, k) => (
             <li key={d.id} className={k === 0 ? 'col-span-2 md:col-span-1' : ''}>
-              <a href={askPriceLink(d.name.en.toLowerCase())} target="_blank" rel="noopener noreferrer" className={`flex h-full items-center gap-3 rounded-[26px] bg-paper p-4 tap ${k === 0 ? 'flex-row md:flex-col' : 'flex-col'}`}>
+              <Link to={`/menu?cat=${d.category}`} className={`flex h-full items-center gap-3 rounded-[26px] bg-paper p-4 tap ${k === 0 ? 'flex-row md:flex-col' : 'flex-col'}`}>
                 <span className={`grid place-items-center rounded-[20px] ${k === 0 ? 'w-1/2 md:w-full' : 'w-full'}`} style={{ background: artBg(d) }}><DishArt dish={d} className="w-4/5 max-w-[150px] py-2" /></span>
-                <span className={k === 0 ? 'md:text-center' : 'text-center'}><span className="block font-display text-xl font-bold leading-tight">{tx(d.name, lang)}</span><span className="mt-1 block text-[14px] font-semibold text-red">{t('ask_price')}</span></span>
-              </a>
+                <span className={k === 0 ? 'md:text-center' : 'text-center'}><span className="block font-display text-xl font-bold leading-tight">{tx(d.name, lang)}</span><span className="mt-1 block text-[14px] font-semibold text-red">{formatINR(d.variants[0].pricePaise)}</span></span>
+              </Link>
             </li>
           ))}
         </ul>

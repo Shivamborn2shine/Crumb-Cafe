@@ -9,6 +9,8 @@ import { DemoBadge, DietMark } from '../components/bits';
 import { formatINR } from '../lib/money';
 import { business } from '../data/business';
 import { store } from '../lib/storage';
+import { getTable } from '../lib/table';
+import { tableLabel } from '../data/business';
 import { useTray } from '../lib/tray';
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}\s]/gu, '');
@@ -51,6 +53,7 @@ export default function Menu() {
         <div>
           <h1 className="h-display text-[30px] sm:text-4xl">{t('menu_title')}</h1>
           <DemoBadge className="mt-2" />
+          {getTable() && <span className="mt-2 inline-flex items-center gap-2 rounded-full bg-red px-3 py-1.5 text-sm font-bold text-cream"><span className="h-2 w-2 rounded-full bg-cream" />{t('ord_dine_in')} · {tableLabel(getTable()!)}</span>}
         </div>
         <div role="radiogroup" aria-label="View" className="flex rounded-full border border-line bg-paper p-1">
           {([['photo', LayoutGrid, t('photo_view')], ['list', List, t('list_view')]] as const).map(([id, Icon, label]) => (
@@ -127,7 +130,7 @@ function ListRow({ dish }: { dish: Dish }) {
       <div className="flex items-start gap-2">
         <DietMark diet={dish.diet} className="mt-1" />
         <div className="min-w-0 flex-1">
-          <Link to={`/menu/${dish.slug}`} className={`font-bold hover:text-red ${dish.comingSoon ? 'text-brown' : ''}`}>{tx(dish.name, lang)}</Link>{dish.comingSoon && <span className="ml-2 rounded-full bg-amber/25 px-2 py-0.5 align-middle text-[10px] font-extrabold uppercase text-[#6B3F06]">{t('coming_soon')}</span>}
+          <Link to={`/menu/${dish.slug}`} className={`font-bold hover:text-red ${dish.comingSoon ? 'text-brown' : ''}`}>{tx(dish.name, lang)}</Link>{dish.comingSoon && <span className="ml-2 rounded-full bg-amber/25 px-2 py-0.5 align-middle text-[10px] font-extrabold uppercase text-[#6A2437]">{t('coming_soon')}</span>}
           <p className="text-xs text-brown">{tx(dish.desc, lang)}</p>
           <ul className="mt-1.5 space-y-1">
             {dish.variants.map((v) => {

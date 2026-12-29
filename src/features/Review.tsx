@@ -13,8 +13,7 @@ import { startGoogleReview } from '../lib/googleReview';
 import { useTray } from '../lib/tray';
 import { DishArt } from '../components/FoodArt';
 import { Breathe, Q, Progress, slide } from '../components/Flow';
-import { fetchOrderStatus, markOrderReviewSubmitted, submitFeedback } from '../lib/orderApi';
-import { formatINR } from '../lib/money';
+import { submitFeedback } from '../lib/orderApi';
 import type { Key } from '../i18n/strings';
 
 /**
@@ -39,7 +38,7 @@ function parseInitialDishes(params: URLSearchParams): string[] {
 export default function Review() {
   const { t, lang } = useI18n();
   const [params] = useSearchParams();
-  const { lines, storeSettings } = useTray();
+  const { lines } = useTray();
   const initialOrderedDishes = useMemo(() => parseInitialDishes(params), [params]);
   const skipAte = params.get('from') === 'order' && initialOrderedDishes.length > 0;
   const orderToken = params.get('token') ?? '';
@@ -67,15 +66,7 @@ export default function Review() {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e6));
   const [fbOpen, setFbOpen] = useState(false);
   const [copied, setCopied] = useState<'idle' | 'ok' | 'fail'>('idle');
-  const [reviewCode, setReviewCode] = useState('');
   useEffect(() => { setRLang(lang); }, [lang]);
-
-  useEffect(() => {
-    if (!orderId) return;
-    fetchOrderStatus(orderId).then((o) => {
-      if (o?.review_code) setReviewCode(o.review_code);
-    }).catch(() => {});
-  }, [orderId]);
 
   const step: Step = steps[Math.min(i, steps.length - 1)];
   const trayDishIds = useMemo(() => [...new Set(Object.keys(lines).map((v) => findVariant(v)?.dish.id).filter(Boolean) as string[])], [lines]);
@@ -103,18 +94,8 @@ export default function Review() {
 
   const answered = { mood: !!mood, ate: dishIds.length > 0, love: good.length + hl.length > 0, better: bad.length > 0 || allGood, ready: true }[step];
 
-  const issueReviewCode = () => {
-    if (!orderId) return;
-    markOrderReviewSubmitted(orderId)
-      .then((o) => {
-        if (o?.review_code) setReviewCode(o.review_code);
-      })
-      .catch(() => {});
-  };
-
   const copyOpen = () => {
     markUsed(text);
-    issueReviewCode();
     startGoogleReview(text);
     setCopied('ok');
   };
@@ -206,30 +187,8 @@ export default function Review() {
                   <Seg items={LANGS.map((l) => ({ id: l.id, label: l.label }))} value={rLang} onChange={(v) => setRLang(v as Lang)} id="rl" />
                   <Seg items={[{ id: 'short', label: t('len_short') }, { id: 'detailed', label: t('len_detailed') }]} value={length} onChange={(v) => setLength(v as 'short' | 'detailed')} id="len" />
                 </div>
-                <Draft draft={draft} text={text} setText={setText} busy={busy} onRegen={() => write(seed + 1)} onCopied={issueReviewCode} />
+                <Draft draft={draft} text={text} setText={setText} busy={busy} onRegen={() => write(seed + 1)} />
                 {copied === 'fail' && <p role="alert" className="mt-2 text-center text-sm font-semibold text-red">{t('copy_fail')}</p>}
-
-                {/* Counter Verification Pass shown once guest submits/copies review for their order */}
-                {orderId && reviewCode && (
-                  <motion.div
-                    initial={{ scale: 0.94, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    className="mt-4 rounded-2xl border-2 border-leaf bg-leaf/10 p-4 text-center"
-                  >
-                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-leaf">
-                      ✓ Counter Verification Pass{orderToken ? ` · ${orderToken}` : ''}
-                    </div>
-                    <div className="h-num mt-1 text-3xl tracking-wider text-char">
-                      {reviewCode}
-                    </div>
-                    <p className="mt-1 text-xs font-bold text-char">
-                      Show your posted Google review + code <strong>{reviewCode}</strong> at the counter
-                      {storeSettings.perk_enabled && storeSettings.perk_discount_paise > 0
-                        ? ` to get ${formatINR(storeSettings.perk_discount_paise)} off your bill!`
-                        : '!'}
-                    </p>
-                  </motion.div>
-                )}
 
                 {/* Optional personal line moved out of the step flow */}
                 <div className="mt-4">

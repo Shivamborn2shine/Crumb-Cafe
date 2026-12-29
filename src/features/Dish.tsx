@@ -54,7 +54,7 @@ export default function Dish() {
                     <label key={x.id} className={`cursor-pointer rounded-2xl border-2 px-4 py-3 transition-all ${x.id === v.id ? 'border-red bg-red/5' : 'border-line bg-paper'} ${!ok ? 'opacity-50' : ''}`}>
                       <input type="radio" name="variant" className="sr-only" checked={x.id === v.id} onChange={() => setVid(x.id)} />
                       <div className="text-sm font-bold">{tx(x.label, lang)}</div>
-                      <div className="font-extrabold">{formatINR(x.pricePaise)}{!ok && <span className="ml-2 text-xs text-brown">{t(dish.comingSoon ? 'coming_soon' : 'sold_out')}</span>}</div>
+                      <div className="font-extrabold">{x.pricePaise ? formatINR(x.pricePaise) : t('ask_price')}{!ok && <span className="ml-2 text-xs text-brown">{t(dish.comingSoon ? 'coming_soon' : 'sold_out')}</span>}</div>
                     </label>
                   );
                 })}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Check, Copy, Download } from 'lucide-react';
-import { business } from '../data/business';
+import { business, tableLabel as labelFor } from '../data/business';
 
 interface QrEntry {
   id: string;
@@ -13,7 +13,7 @@ interface QrEntry {
 
 /**
  * Built-in Table & Standee QR Studio (generated 100% client-side, zero API cost).
- * Covers the 4 tables (T-01 to T-04) + general Menu Order QR + Review Standee QR.
+ * Covers the 7 tables (T-01 to T-07) + general Menu Order QR + Review Standee QR.
  */
 export function CounterQrStudio() {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cococrumb.example';
@@ -21,9 +21,9 @@ export function CounterQrStudio() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const entries: QrEntry[] = [
-    ...Object.entries(business.demoTables).map(([token, tableLabel]) => ({
+    ...Object.entries(business.tables).map(([token, tableLabel]) => ({
       id: tableLabel,
-      title: `Table ${tableLabel}`,
+      title: labelFor(tableLabel),
       subtitle: 'Auto-locks dine-in to this table',
       url: `${origin}/q/${token}`,
       file: `coco-crumb-${tableLabel.toLowerCase()}.png`,
@@ -76,7 +76,7 @@ export function CounterQrStudio() {
   return (
     <div className="space-y-4">
       <div className="card p-4">
-        <h2 className="h-display text-xl">4-Table &amp; Standee QR Studio</h2>
+        <h2 className="h-display text-xl">Table &amp; Standee QR Studio</h2>
         <p className="mt-1 text-xs text-brown">
           Each table QR (<code className="rounded bg-cream px-1 font-bold">/q/tbl-...</code>) automatically tags orders to that exact table so customers never have to select Dine-in or pick a table.
         </p>

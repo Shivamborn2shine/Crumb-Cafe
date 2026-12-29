@@ -63,15 +63,11 @@ export const HIGHLIGHTS: Record<string, Chip[]> = {
     { id: 'h-cream', emoji: '🍦', label: { en: 'Smooth cream', hi: 'मुलायम क्रीम', hinglish: 'Smooth cream' }, say: { en: ['the cream was smooth and light'], hi: ['क्रीम मुलायम और हल्की थी'], hinglish: ['cream smooth aur light thi'] } },
     { id: 'h-sweet', emoji: '👌', label: { en: 'Not too sweet', hi: 'ज़्यादा मीठा नहीं', hinglish: 'Zyada meetha nahi' }, say: { en: ['it wasn’t too sweet'], hi: ['ज़्यादा मीठा नहीं था'], hinglish: ['zyada meetha nahi tha'] } },
   ],
-  cups: [
-    { id: 'h-cupsize', emoji: '🥄', label: { en: 'Just the right size', hi: 'बिल्कुल सही साइज़', hinglish: 'Perfect size' }, say: { en: ['the dessert cup was just the right size'], hi: ['डेज़र्ट कप का साइज़ बिल्कुल सही था'], hinglish: ['dessert cup ka size ekdum perfect tha'] } },
-    { id: 'h-moist', emoji: '🍰', label: { en: 'Soft and moist', hi: 'नरम और मॉइस्ट', hinglish: 'Soft aur moist' }, say: { en: ['the cake layer was soft and moist'], hi: ['केक की परत नरम थी'], hinglish: ['cake layer soft aur moist thi'] } },
-  ],
-  bites: [
-    { id: 'h-bites', emoji: '🍔', label: { en: 'Tasty savouries', hi: 'स्वादिष्ट नमकीन', hinglish: 'Tasty savouries' }, say: { en: ['the savoury food was tasty too'], hi: ['नमकीन चीज़ें भी स्वादिष्ट थीं'], hinglish: ['savoury items bhi tasty the'] } },
+  momos: [
+    { id: 'h-bites', emoji: '🍔', label: { en: 'Tasty momo', hi: 'स्वादिष्ट मोमो', hinglish: 'Tasty momo' }, say: { en: ['the momo was tasty too'], hi: ['मोमो भी स्वादिष्ट थे'], hinglish: ['momo bhi tasty the'] } },
     { id: 'h-hotbites', emoji: '♨️', label: { en: 'Served hot', hi: 'गरमागरम', hinglish: 'Garma-garam' }, say: { en: ['the food came out hot'], hi: ['खाना गरमागरम आया'], hinglish: ['khaana garma-garam aaya'] } },
   ],
-  sips: [
+  coffee: [
     { id: 'h-coffee', emoji: '🧋', label: { en: 'Creamy cold coffee', hi: 'क्रीमी कोल्ड कॉफ़ी', hinglish: 'Creamy cold coffee' }, say: { en: ['the cold coffee was creamy'], hi: ['कोल्ड कॉफ़ी क्रीमी थी'], hinglish: ['cold coffee creamy thi'] } },
   ],
 };

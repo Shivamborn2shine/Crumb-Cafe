@@ -16,7 +16,7 @@ import * as I from '../components/CravingIcons';
 
 /** Craving Engine as a calm, playful quiz: one question per screen, then a reveal. Deterministic — no AI. */
 const FOOD_STEPS = ['kind', 'flavour', 'texture', 'budget', 'result'] as const;
-const KITCHEN_STEPS = ['kind', 'result'] as const; // savoury and sips have no published prices to match on
+const KITCHEN_STEPS = ['kind', 'result'] as const; // savoury and sips: show the list straight away
 type Opt = { id: string; title: string; desc: string; icon: React.ReactNode; tint: string };
 
 function OptionCard({ o, on, onClick, tile, i }: { o: Opt; on: boolean; onClick: () => void; tile?: boolean; i: number }) {
@@ -112,7 +112,7 @@ export default function Craving() {
                         {kitchen.map((d) => (
                           <li key={d.id} className="flex flex-col items-center gap-2 rounded-[26px] bg-paper p-4 text-center">
                             <Link to={`/menu/${d.slug}`} className="w-full"><span className="grid place-items-center rounded-[20px]" style={{ background: artBg(d) }}><DishArt dish={d} className="w-3/4 py-2" /></span><span className="mt-2 block font-display text-xl font-bold">{tx(d.name, lang)}</span></Link>
-                            <AddButton variantId={d.variants[0].id} available={false} />
+                            <span className="font-display text-lg font-bold">{formatINR(d.variants[0].pricePaise)}</span><AddButton variantId={d.variants[0].id} available={d.variants[0].available} />
                           </li>
                         ))}
                       </ul>

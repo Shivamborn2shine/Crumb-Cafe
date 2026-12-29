@@ -18,7 +18,6 @@ import {
   demoGetOrderStatus,
   demoListCounterOrders,
   demoListFeedback,
-  demoMarkOrderReviewSubmitted,
   demoPlaceCounterOrder,
   demoPlaceOrder,
   demoResetAll,
@@ -65,8 +64,8 @@ describe('order helpers', () => {
       claimPerk: true,
       marketingConsent: true,
       items: [
-        { menuItemId: 'd1-r', qty: 1 },
-        { menuItemId: 'd1-r', qty: 2 },
+        { menuItemId: 'm1-r', qty: 1 },
+        { menuItemId: 'm1-r', qty: 2 },
       ],
     });
     expect(ok.ok).toBe(true);
@@ -76,7 +75,7 @@ describe('order helpers', () => {
       expect(ok.data.tableNo).toBe('T-03');
       expect(ok.data.claimPerk).toBe(true);
       expect(ok.data.marketingConsent).toBe(true);
-      expect(ok.data.items).toEqual([{ menu_item_id: 'd1-r', qty: 3 }]);
+      expect(ok.data.items).toEqual([{ menu_item_id: 'm1-r', qty: 3 }]);
     }
 
     const bad = validateOrderPayload({
@@ -84,7 +83,7 @@ describe('order helpers', () => {
       customerName: 'Rahul',
       mobile: '9876543210',
       orderType: 'dine_in',
-      items: [{ menuItemId: 'd1-r', qty: 1 }],
+      items: [{ menuItemId: 'm1-r', qty: 1 }],
     });
     expect(bad.ok).toBe(false);
   });
@@ -97,14 +96,13 @@ describe('order helpers', () => {
   });
 
   it('suggests smart companion pairings not already in tray', () => {
-    const pairs = getCompanionSuggestions(['d1-r'], () => true);
+    const pairs = getCompanionSuggestions(['m1-r'], () => true);
     expect(pairs.length).toBeGreaterThan(0);
     expect(pairs.length).toBeLessThanOrEqual(3);
-    expect(pairs.some((p) => p.dishId === 'd1')).toBe(false);
+    expect(pairs.some((p) => p.dishId === 'm1')).toBe(false);
   });
 
   it('segments customers, computes enriched intelligence, renders WhatsApp templates, CSV, and daily report', () => {
-    demoUpdateSettings({ perk_enabled: true, perk_discount_paise: 1000, perk_min_order_paise: 8000 });
     const o1 = demoPlaceOrder(
       {
         idempotencyKey: UUID_1,
@@ -114,7 +112,7 @@ describe('order helpers', () => {
         tableNo: 'T-01',
         claimPerk: true,
         marketingConsent: true,
-        items: [{ menuItemId: 'c1-r', qty: 1 }], // ₹99 - ₹10 perk = ₹89
+        items: [{ menuItemId: 'm1-r', qty: 1 }], // ₹80 - ₹10 perk = ₹70
       },
       new Date('2026-12-01T13:00:00.000Z') // 18:30 IST = Evening
     );
@@ -124,7 +122,7 @@ describe('order helpers', () => {
         customerName: 'Asha',
         mobile: '9876543210',
         orderType: 'takeaway',
-        items: [{ menuItemId: 'd2-r', qty: 2 }], // ₹120
+        items: [{ menuItemId: 'p1-r', qty: 2 }], // ₹40
       },
       new Date('2026-12-02T13:00:00.000Z')
     );
@@ -134,7 +132,7 @@ describe('order helpers', () => {
         customerName: 'Asha',
         mobile: '9876543210',
         orderType: 'takeaway',
-        items: [{ menuItemId: 'd2-r', qty: 1 }],
+        items: [{ menuItemId: 'p1-r', qty: 1 }],
       },
       new Date('2026-12-03T13:00:00.000Z')
     );
@@ -150,30 +148,30 @@ describe('order helpers', () => {
     const p = profiles[0];
     expect(p.visits).toBe(2); // cancelled excluded from visits
     expect(p.orders.length).toBe(3); // cancelled kept in audit history
-    expect(p.totalSpentPaise).toBe(20900); // ₹89 + ₹120
-    expect(p.avgOrderPaise).toBe(10450);
+    expect(p.totalSpentPaise).toBe(12000); // ₹80 + ₹40, no discount
+    expect(p.avgOrderPaise).toBe(6000);
     expect(p.dineInCount).toBe(1);
     expect(p.takeawayCount).toBe(1);
     expect(p.preferredTimeSlot).toBe('Evening');
-    expect(p.perksUsedCount).toBe(1);
-    expect(p.totalSavedPaise).toBe(1000);
-    expect(p.topDishes[0].name).toBe('Red Velvet Dessert Cup');
-    expect(p.segments).toContain('cans');
+    expect(p.perksUsedCount).toBe(0);
+    expect(p.totalSavedPaise).toBe(0);
+    expect(p.topDishes[0].name).toBe('Regular Tea');
+    expect(p.segments).toContain('bites');
     expect(p.segments).toContain('winback');
     expect(p.segments).toContain('opted_in');
 
     const msg = renderSegmentMessage('Hi {name}, miss {dish}?', p);
-    expect(msg).toBe('Hi Asha, miss Red Velvet Dessert Cup?');
+    expect(msg).toBe('Hi Asha, miss Regular Tea?');
 
-    const csv = toCsv(['Name', 'Dish'], [['Asha', 'Strawberry Cream, Extra']]);
-    expect(csv).toContain('"Strawberry Cream, Extra"');
+    const csv = toCsv(['Name', 'Dish'], [['Asha', 'Steamed Momos, Spicy']]);
+    expect(csv).toContain('"Steamed Momos, Spicy"');
 
     const report = buildDailyWhatsAppReport(
       [{ ...o1, mobile: '9876543210', payment_status: 'paid', payment_method: 'upi' }],
       'Today'
     );
     expect(report).toContain('UPI Paid');
-    expect(report).toContain('Chocolate Overloaded');
+    expect(report).toContain('Steamed Momo');
   });
 });
 
@@ -192,12 +190,12 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
         mobile: '9876543210',
         orderType: 'dine_in',
         tableNo: 'T-02',
-        items: [{ menuItemId: 'd1-r', qty: 2 }],
+        items: [{ menuItemId: 'm1-r', qty: 2 }],
       },
       baseTime
     );
     expect(o1.token_no).toBe(1);
-    expect(o1.total_paise).toBe(12000);
+    expect(o1.total_paise).toBe(16000);
     expect(o1.mobile).toBeNull();
     expect(o1.mobile_masked).toBe('••••••3210');
 
@@ -207,12 +205,12 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
         customerName: 'Ravi',
         mobile: '9876543211',
         orderType: 'takeaway',
-        items: [{ menuItemId: 'd2-r', qty: 1 }],
+        items: [{ menuItemId: 'p1-r', qty: 1 }],
       },
       new Date(baseTime.getTime() + 35_000)
     );
     expect(o2.token_no).toBe(2);
-    expect(o2.total_paise).toBe(6000);
+    expect(o2.total_paise).toBe(2000);
   });
 
   it('applies perk discount only when eligible and enabled', () => {
@@ -224,13 +222,13 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
         mobile: '9876543210',
         orderType: 'dine_in',
         claimPerk: true,
-        items: [{ menuItemId: 'c1-r', qty: 1 }], // ₹99
+        items: [{ menuItemId: 'm1-r', qty: 1 }], // ₹80
       },
       baseTime
     );
-    expect(eligible.subtotal_paise).toBe(9900);
+    expect(eligible.subtotal_paise).toBe(8000);
     expect(eligible.discount_paise).toBe(1000);
-    expect(eligible.total_paise).toBe(8900);
+    expect(eligible.total_paise).toBe(7000);
 
     const belowMin = demoPlaceOrder(
       {
@@ -239,12 +237,12 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
         mobile: '9876543211',
         orderType: 'takeaway',
         claimPerk: true,
-        items: [{ menuItemId: 'd2-r', qty: 1 }], // ₹60
+        items: [{ menuItemId: 'p1-r', qty: 1 }], // ₹20
       },
       new Date(baseTime.getTime() + 35_000)
     );
     expect(belowMin.discount_paise).toBe(0);
-    expect(belowMin.total_paise).toBe(6000);
+    expect(belowMin.total_paise).toBe(2000);
   });
 
   it('supports walk-in counter orders without phone number and instant payment', () => {
@@ -252,7 +250,7 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
       {
         orderType: 'takeaway',
         paymentMethod: 'cash',
-        items: [{ menuItemId: 'd2-r', qty: 2 }],
+        items: [{ menuItemId: 'p1-r', qty: 2 }],
       },
       baseTime
     );
@@ -261,7 +259,7 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
     expect(walkIn.payment_status).toBe('paid');
     expect(walkIn.payment_method).toBe('cash');
     expect(walkIn.status).toBe('preparing');
-    expect(walkIn.total_paise).toBe(12000);
+    expect(walkIn.total_paise).toBe(4000);
   });
 
   it('deduplicates double-taps using idempotencyKey', () => {
@@ -271,7 +269,7 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
         customerName: 'Asha',
         mobile: '9876543210',
         orderType: 'takeaway',
-        items: [{ menuItemId: 'd2-r', qty: 1 }],
+        items: [{ menuItemId: 'p1-r', qty: 1 }],
       },
       baseTime
     );
@@ -281,7 +279,7 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
         customerName: 'Asha',
         mobile: '9876543210',
         orderType: 'takeaway',
-        items: [{ menuItemId: 'd2-r', qty: 1 }],
+        items: [{ menuItemId: 'p1-r', qty: 1 }],
       },
       new Date(baseTime.getTime() + 2000)
     );
@@ -297,7 +295,7 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
         customerName: 'Asha',
         mobile: '9876543210',
         orderType: 'takeaway',
-        items: [{ menuItemId: 'd2-r', qty: 1 }],
+        items: [{ menuItemId: 'p1-r', qty: 1 }],
       },
       baseTime
     );
@@ -309,7 +307,7 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
           customerName: 'Asha',
           mobile: '9876543210',
           orderType: 'takeaway',
-          items: [{ menuItemId: 'd2-r', qty: 1 }],
+          items: [{ menuItemId: 'p1-r', qty: 1 }],
         },
         new Date(baseTime.getTime() + 10_000)
       )
@@ -324,7 +322,7 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
           customerName: 'Asha',
           mobile: '9876543210',
           orderType: 'takeaway',
-          items: [{ menuItemId: 'd2-r', qty: 1 }],
+          items: [{ menuItemId: 'p1-r', qty: 1 }],
         },
         new Date(baseTime.getTime() + idx * 35_000)
       );
@@ -337,7 +335,7 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
           customerName: 'Asha',
           mobile: '9876543210',
           orderType: 'takeaway',
-          items: [{ menuItemId: 'd2-r', qty: 1 }],
+          items: [{ menuItemId: 'p1-r', qty: 1 }],
         },
         new Date(baseTime.getTime() + 120_000)
       )
@@ -351,7 +349,7 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
         customerName: 'Asha',
         mobile: '9876543210',
         orderType: 'takeaway',
-        items: [{ menuItemId: 'd2-r', qty: 1 }],
+        items: [{ menuItemId: 'p1-r', qty: 1 }],
       },
       baseTime
     );
@@ -366,7 +364,7 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
         customerName: 'Ravi',
         mobile: '9876543211',
         orderType: 'takeaway',
-        items: [{ menuItemId: 'd2-r', qty: 1 }],
+        items: [{ menuItemId: 'p1-r', qty: 1 }],
       },
       after16Min
     );
@@ -379,7 +377,7 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
         customerName: 'Meera',
         mobile: '9876543212',
         orderType: 'takeaway',
-        items: [{ menuItemId: 'd2-r', qty: 1 }],
+        items: [{ menuItemId: 'p1-r', qty: 1 }],
       },
       new Date(after16Min.getTime() + 35_000)
     );
@@ -395,14 +393,14 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
           customerName: 'Asha',
           mobile: '9876543210',
           orderType: 'takeaway',
-          items: [{ menuItemId: 'd2-r', qty: 1 }],
+          items: [{ menuItemId: 'p1-r', qty: 1 }],
         },
         baseTime
       )
     ).toThrow(/Closed right now/);
 
     demoUpdateSettings({ ordering_enabled: true });
-    demoToggleMenuItem('d2-r', false);
+    demoToggleMenuItem('p1-r', false);
     expect(() =>
       demoPlaceOrder(
         {
@@ -410,7 +408,7 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
           customerName: 'Asha',
           mobile: '9876543210',
           orderType: 'takeaway',
-          items: [{ menuItemId: 'd2-r', qty: 1 }],
+          items: [{ menuItemId: 'p1-r', qty: 1 }],
         },
         baseTime
       )
@@ -425,7 +423,7 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
     expect(demoListFeedback()[0].resolved).toBe(true);
   });
 
-  it('builds curated post-meal review WhatsApp invite, issues REV-XXXX code, and applies verified discount at counter', () => {
+  it('builds a review invite with the dishes the guest ordered and never offers a reward for it', () => {
     const o = demoPlaceOrder(
       {
         idempotencyKey: UUID_1,
@@ -434,43 +432,23 @@ describe('demo ordering engine (mirrors Postgres rules)', () => {
         orderType: 'dine_in',
         tableNo: 'T-01',
         items: [
-          { menuItemId: 'c1-r', qty: 1 }, // ₹99
-          { menuItemId: 'd2-r', qty: 1 }, // ₹60
+          { menuItemId: 'm1-r', qty: 1 }, // ₹80
+          { menuItemId: 'p1-r', qty: 1 }, // ₹20
         ],
       },
       baseTime
     );
-    expect(o.total_paise).toBe(15900);
+    expect(o.total_paise).toBe(10000);
     expect(o.review_code).toBe('');
 
     const waUrl = buildReviewInviteWhatsAppUrl(
       { ...o, mobile: '9876543210' },
-      'https://cococrumb.example',
-      1000
+      'https://coco.example'
     );
     const decoded = decodeURIComponent(waUrl);
     expect(decoded).toContain('Hey Shivam! 💛');
-    expect(decoded).toContain('How was your *Chocolate Overloaded & Red Velvet Dessert Cup* at Coco Crumb Cafe?');
-    expect(decoded).toContain('*₹10 OFF your bill!*');
-    expect(decoded).toContain(`code *CC-001* at the counter to claim your reward.`);
+    expect(decoded).toContain('How was your *Steamed Momo & Regular Tea* at Coco Crumb Cafe?');
     expect(decoded).toContain(`orderId=${o.id}`);
-
-    const submitted = demoMarkOrderReviewSubmitted(o.id, baseTime);
-    expect(submitted?.review_code).toMatch(/^REV-[A-F0-9]{4}$/);
-
-    // Idempotent second call returns same code
-    const submittedAgain = demoMarkOrderReviewSubmitted(o.id, baseTime);
-    expect(submittedAgain?.review_code).toBe(submitted?.review_code);
-
-    // Counter verifies and deducts ₹10
-    const verified = demoUpdateOrder(o.id, {
-      discount_paise: 1000,
-      perk_label: 'Review Verified',
-      total_paise: 9000,
-      review_verified: true,
-    });
-    expect(verified?.review_verified).toBe(true);
-    expect(verified?.discount_paise).toBe(1000);
-    expect(verified?.total_paise).toBe(9000);
+    expect(decoded).not.toMatch(/₹|off your bill|reward|discount|code \*/i);
   });
 });

@@ -101,7 +101,8 @@ alter table public.orders
   add column if not exists marketing_consent boolean not null default false,
   add column if not exists review_code text not null default '',
   add column if not exists review_submitted_at timestamptz,
-  add column if not exists review_verified boolean not null default false;
+  add column if not exists review_verified boolean not null default false,
+  add column if not exists wa_updates boolean not null default false;
 
 -- Replace legacy mobile check so walk-in counter orders can leave mobile blank
 do $$
@@ -344,6 +345,7 @@ as $$
     'review_code', o.review_code,
     'review_submitted_at', o.review_submitted_at,
     'review_verified', o.review_verified,
+    'wa_updates', o.wa_updates,
     'cancel_reason', o.cancel_reason,
     'accepted_at', o.accepted_at,
     'ready_at', o.ready_at,
@@ -486,6 +488,10 @@ begin
     when p_order_type = 'dine_in' then left(trim(coalesce(p_table_no, '')), 16)
     else ''
   end;
+  -- Coco Crumb has 7 tables (blank = guest did not pick one)
+  if v_clean_table <> '' and v_clean_table !~ '^T-0[1-7]$' then
+    raise exception 'INVALID_INPUT: unknown table';
+  end if;
   v_clean_note := left(trim(coalesce(p_note, '')), 250);
 
   if p_items is null or jsonb_typeof(p_items) <> 'array' then
@@ -657,7 +663,8 @@ end;
 $$;
 
 revoke all on function public.place_order(uuid, text, text, text, text, text, jsonb, text, boolean, boolean) from public;
-grant execute on function public.place_order(uuid, text, text, text, text, text, jsonb, text, boolean, boolean) to anon, authenticated, service_role;
+revoke all on function public.place_order(uuid, text, text, text, text, text, jsonb, text, boolean, boolean) from anon, authenticated;
+grant execute on function public.place_order(uuid, text, text, text, text, text, jsonb, text, boolean, boolean) to service_role;
 
 -- 8b. Public private-feedback submit RPC (works directly even without /api/feedback)
 create or replace function public.submit_feedback(
@@ -874,6 +881,31 @@ $$;
 
 revoke all on function public.mark_order_review_submitted(uuid) from public;
 grant execute on function public.mark_order_review_submitted(uuid) to anon, authenticated, service_role;
+
+-- 10c. WhatsApp updates. The guest opts in per order by tapping the button on the order page.
+create or replace function public.request_whatsapp_updates(p_order_id uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.orders set wa_updates = true
+  where id = p_order_id and status in ('received', 'preparing', 'ready');
+$$;
+revoke all on function public.request_whatsapp_updates(uuid) from public;
+grant execute on function public.request_whatsapp_updates(uuid) to anon, authenticated, service_role;
+
+-- One WhatsApp message per order per status, even if two tablets press the button. Server only.
+create table if not exists public.order_notifications (
+  order_id uuid not null references public.orders (id) on delete cascade,
+  status text not null,
+  created_at timestamptz not null default now(),
+  primary key (order_id, status)
+);
+alter table public.order_notifications enable row level security;
+revoke all on public.order_notifications from public, anon, authenticated;
+grant select, insert, delete on public.order_notifications to service_role;
+grant select on public.orders, public.order_items, public.staff_users to service_role;
 
 -- 11. Idempotently add tables to Supabase Realtime publication
 do $$

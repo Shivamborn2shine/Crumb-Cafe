@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChefHat,
   Clock,
+  MessageCircle,
   MessageSquareHeart,
   RefreshCw,
   RotateCcw,
@@ -26,6 +27,10 @@ import {
 } from '../lib/orderTypes';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { subscribeDemoEvents } from '../lib/demoOrders';
+import { tableLabel } from '../data/business';
+import { startGoogleReview } from '../lib/googleReview';
+import { buildOrderUpdatesUrl } from '../lib/orderTypes';
+import { markWhatsAppRequested } from '../lib/orderApi';
 
 const STEPS: { id: OrderStatus; icon: typeof Clock; labelKey: 'ord_status_received' | 'ord_status_preparing' | 'ord_status_ready' | 'ord_status_completed' }[] = [
   { id: 'received', icon: Clock, labelKey: 'ord_status_received' },
@@ -50,7 +55,8 @@ export default function OrderToken() {
   const location = useLocation();
   const nav = useNavigate();
   const { t } = useI18n();
-  const { add, isAvailable, storeSettings } = useTray();
+  const { add, isAvailable } = useTray();
+  const [waTapped, setWaTapped] = useState(false);
 
   const recent = getRecentOrders();
   const targetId = id || recent[0]?.id || '';
@@ -243,7 +249,7 @@ export default function OrderToken() {
         <div className="inline-flex items-center gap-2 rounded-full bg-cream/15 px-3 py-1 text-xs font-extrabold uppercase tracking-wider">
           <span>
             {order.order_type === 'dine_in'
-              ? `Dine-in${order.table_no ? ` · ${order.table_no}` : ''}`
+              ? `Dine-in${order.table_no ? ` · ${tableLabel(order.table_no)}` : ''}`
               : 'Takeaway'}
           </span>
           <span>•</span>
@@ -314,45 +320,31 @@ export default function OrderToken() {
         </section>
       )}
 
-      {/* Post-Meal Review Verification Status */}
-      {order.review_verified && order.discount_paise > 0 ? (
-        <section className="mt-4 rounded-[24px] border-2 border-leaf bg-leaf/10 p-4 text-center">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-leaf">
-            ✓ Review Verified at Counter
-          </div>
-          <p className="mt-1 text-sm font-bold text-char">
-            {formatINR(order.discount_paise)} off applied to your bill! Thank you 🙏
-          </p>
+      {/* WhatsApp updates: the guest writes first, which opens Meta's free 24-hour reply window */}
+      {isActiveStatus(order.status) && (
+        <section className="mt-4 rounded-[24px] bg-[#E7F6EC] p-5 ring-1 ring-[#1F7A45]/25">
+          <h2 className="font-extrabold">{t('wa_updates_title')}</h2>
+          <p className="mt-1 text-sm text-char/80">{t(waTapped || order.wa_updates ? 'wa_updates_done' : 'wa_updates_sub')}</p>
+          <a href={buildOrderUpdatesUrl(tokenCode, order.order_type, order.table_no)} target="_blank" rel="noopener noreferrer"
+            onClick={() => { setWaTapped(true); void markWhatsAppRequested(order.id); }}
+            className="btn mt-3 w-full bg-[#1F7A45] text-white">
+            <MessageCircle className="h-5 w-5" />
+            {t('wa_updates_btn')}
+          </a>
         </section>
-      ) : order.review_code ? (
-        <section className="mt-4 rounded-[24px] border-2 border-amber bg-amber/20 p-4 text-center">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B3F06]">
-            Counter Verification Code
-          </div>
-          <div className="h-num mt-1 text-3xl tracking-wider text-char">
-            {order.review_code}
-          </div>
-          <p className="mt-1 text-xs font-bold text-[#6B3F06]">
-            Show your posted Google review + code <strong>{order.review_code}</strong> at the counter
-            {storeSettings.perk_enabled && storeSettings.perk_discount_paise > 0
-              ? ` for ${formatINR(storeSettings.perk_discount_paise)} off your bill!`
-              : '!'}
-          </p>
-        </section>
-      ) : (order.status === 'ready' || order.status === 'completed') && storeSettings.perk_enabled && storeSettings.perk_discount_paise > 0 ? (
-        <section className="mt-4 rounded-[24px] bg-gradient-to-br from-amber/30 to-red/10 p-5 ring-1 ring-amber/50">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-red">
-            ⭐ Loved your meal? Get {formatINR(storeSettings.perk_discount_paise)} off at the counter
-          </div>
-          <p className="mt-1.5 text-sm font-bold text-char">
-            Share your honest 20-sec review (your ordered dishes are pre-filled), then show your posted review + code at the counter!
-          </p>
-          <Link to={reviewHref} className="btn-red mt-3 w-full !min-h-[44px] !py-2.5 !text-sm">
-            <MessageSquareHeart className="h-4 w-4" />
-            Review &amp; get code →
+      )}
+
+      {/* Google review: every guest is asked the same way, with no reward and no filtering by mood */}
+      {(order.status === 'ready' || order.status === 'completed') && (
+        <section className="card mt-4 p-5">
+          <h2 className="h-display text-xl">{t('gr_title')}</h2>
+          <p className="mt-1 text-sm text-brown">{t('gr_sub')}</p>
+          <button type="button" onClick={() => startGoogleReview()} className="btn-red mt-3 w-full">{t('gr_btn')}</button>
+          <Link to={reviewHref} className="mt-3 flex items-center justify-center gap-1.5 text-sm font-bold text-red underline underline-offset-2">
+            <MessageSquareHeart className="h-4 w-4" />{t('gr_help')}
           </Link>
         </section>
-      ) : null}
+      )}
 
       {/* Itemized Summary */}
       <section className="card mt-4 p-5">
@@ -406,10 +398,6 @@ export default function OrderToken() {
 
       {/* Actions */}
       <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
-        <Link to={reviewHref} className={order.status === 'completed' ? 'btn-red flex-1' : 'btn-ghost flex-1'}>
-          <MessageSquareHeart className="h-5 w-5" />
-          {t('cta_review')}
-        </Link>
         <Link to="/menu" className={order.status === 'completed' ? 'btn-ghost flex-1' : 'btn-red flex-1'}>
           {t('ord_new_order')}
         </Link>

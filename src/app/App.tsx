@@ -25,9 +25,9 @@ const Privacy = lazy(() => import('../features/Privacy'));
 
 function QrResolve() {
   const { token = '' } = useParams();
-  const table = /^[a-z0-9-]{6,64}$/i.test(token) ? business.demoTables[token] : undefined;
+  const table = /^[a-z0-9-]{6,64}$/i.test(token) ? business.tables[token] : undefined;
   setTable(table ?? null); // invalid / revoked token → generic site, context cleared
-  return <Navigate to="/" replace />;
+  return <Navigate to="/menu" replace />;
 }
 
 function NotFound() {

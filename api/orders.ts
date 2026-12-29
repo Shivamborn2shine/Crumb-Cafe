@@ -105,8 +105,6 @@ function getServerClient() {
   const key = (
     process.env.SUPABASE_SECRET_KEY ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY ||
     ''
   ).trim();
   if (!url || !key) return null;
@@ -115,12 +113,13 @@ function getServerClient() {
   });
 }
 
-function hashClientIp(req: Req): string {
+/** Keyed by connection AND table, so guests at different tables on the cafe Wi-Fi do not block each other. */
+function hashClientIp(req: Req, table: string): string {
   const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
   const realIp = String(req.headers['x-real-ip'] ?? '').trim();
   const ip = forwarded || realIp || 'unknown';
   const salt = process.env.ORDER_RATE_LIMIT_SALT || 'coco-crumb-orders-v1';
-  return createHash('sha256').update(`${salt}:${ip}`).digest('hex').slice(0, 32);
+  return createHash('sha256').update(`${salt}:${ip}:${table}`).digest('hex').slice(0, 32);
 }
 
 function mapRpcError(message: string): { status: number; code: string; message: string } {
@@ -193,7 +192,7 @@ export default async function handler(req: Req, res: Res) {
   }
 
   const d = validation.data;
-  const ipHash = hashClientIp(req);
+  const ipHash = hashClientIp(req, d.tableNo);
 
   const { data, error } = await supabase.rpc('place_order', {
     p_idempotency_key: d.idempotencyKey,

@@ -61,7 +61,6 @@ import {
   formatToken,
   isActiveStatus,
   istDateString,
-  PERK_HEADLINES,
   renderSegmentMessage,
   SEGMENT_LABELS,
   SEGMENT_TEMPLATES,
@@ -521,28 +520,6 @@ export default function Counter() {
     }
   };
 
-  const applyVerifiedReviewDiscount = (order: OrderRecord) => {
-    const subtotal = order.subtotal_paise || order.total_paise;
-    const discount = Math.min(Math.max(0, settings.perk_discount_paise), Math.max(0, subtotal - 100));
-    if (discount <= 0) return;
-    void actOrder(order.id, {
-      discount_paise: discount,
-      perk_label: 'Review Verified',
-      total_paise: subtotal - discount,
-      review_verified: true,
-    });
-  };
-
-  const removeVerifiedReviewDiscount = (order: OrderRecord) => {
-    const subtotal = order.subtotal_paise || order.total_paise + order.discount_paise;
-    void actOrder(order.id, {
-      discount_paise: 0,
-      perk_label: '',
-      total_paise: subtotal,
-      review_verified: false,
-    });
-  };
-
   const handleSaveSettings = async (patch: Partial<StoreSettings>, msg = 'Settings saved!') => {
     try {
       const next = await updateStoreSettings(patch);
@@ -859,7 +836,7 @@ export default function Counter() {
           {!isSupabaseConfigured ? (
             <div className="mt-6 space-y-4">
               <div className="rounded-2xl border border-amber/60 bg-amber/20 p-3.5 text-sm font-semibold text-[#6B3F06]">
-                <strong>Local Demo Mode:</strong> Supabase env vars are not set yet. Test the full KDS, 4-table QRs, POS, perks &amp; CRM live across browser tabs!
+                <strong>Local Demo Mode:</strong> Supabase env vars are not set yet. Test the full KDS, 7-table QRs, POS &amp; CRM live across browser tabs!
               </div>
               <button
                 type="button"
@@ -1060,7 +1037,7 @@ export default function Counter() {
               ['orders', `Orders (${counts.active})`, Clock],
               ['customers', `Customers (${allCustomers.length})`, Users],
               ['reports', 'Reports', IndianRupee],
-              ['stock', 'Menu & Perks', UtensilsCrossed],
+              ['stock', 'Menu & Settings', UtensilsCrossed],
               ['feedback', unreadFeedbackCount ? `Feedback (${unreadFeedbackCount})` : 'Feedback', MessageSquare],
               ['qrs', 'Table QRs', QrCode],
             ] as const).map(([id, label, Icon]) => (
@@ -1420,8 +1397,7 @@ export default function Counter() {
                     const reviewWaUrl = order.mobile
                       ? buildReviewInviteWhatsAppUrl(
                           order,
-                          typeof window !== 'undefined' ? window.location.origin : 'https://cococrumb.example',
-                          settings.perk_enabled ? settings.perk_discount_paise : 0
+                          typeof window !== 'undefined' ? window.location.origin : 'https://cococrumb.example'
                         )
                       : '';
                     const isNew = highlighted.has(order.id);
@@ -1567,36 +1543,6 @@ export default function Counter() {
                             Note: {order.note}
                           </div>
                         )}
-                        {order.review_code && !order.review_verified && order.status !== 'cancelled' && (
-                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-amber bg-amber/20 px-3 py-2 text-xs">
-                            <span className="font-extrabold text-[#6B3F06]">
-                              ★ Review Code: <code className="rounded bg-paper px-1.5 py-0.5 text-char">{order.review_code}</code> — Verify on guest’s phone
-                            </span>
-                            {settings.perk_enabled && settings.perk_discount_paise > 0 && (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => applyVerifiedReviewDiscount(order)}
-                                className="rounded-full bg-leaf px-3 py-1 text-[11px] font-extrabold text-cream tap"
-                              >
-                                ✓ Verify &amp; −{formatINR(settings.perk_discount_paise)}
-                              </button>
-                            )}
-                          </div>
-                        )}
-                        {order.review_verified && (
-                          <div className="mt-2 flex items-center justify-between rounded-xl bg-leaf/15 px-3 py-1.5 text-xs font-bold text-leaf">
-                            <span>✓ Review verified {order.review_code ? `(${order.review_code})` : ''} · −{formatINR(order.discount_paise)} applied</span>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => removeVerifiedReviewDiscount(order)}
-                              className="text-[11px] underline opacity-80 hover:opacity-100"
-                            >
-                              Undo
-                            </button>
-                          </div>
-                        )}
                         {order.payment_reference && (
                           <div className="mt-1.5 text-[11px] font-semibold text-brown">
                             UPI Ref: <span className="font-mono">{order.payment_reference}</span>
@@ -1666,27 +1612,11 @@ export default function Counter() {
                               target="_blank"
                               rel="noopener noreferrer"
                               className="btn-ghost !min-h-[42px] !px-3 !py-2 !text-xs !text-[#6B3F06]"
-                              title="Send curated WhatsApp review invite with exact dishes & ₹ off"
+                              title="Send this guest the review link on WhatsApp"
                             >
                               ⭐ Review WA
                             </a>
                           )}
-
-                          {order.status !== 'cancelled' &&
-                            !order.review_verified &&
-                            !order.review_code &&
-                            settings.perk_enabled &&
-                            settings.perk_discount_paise > 0 && (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => applyVerifiedReviewDiscount(order)}
-                                className="btn-ghost !min-h-[42px] !px-3 !py-2 !text-xs !text-leaf"
-                                title="Verify review manually & deduct from bill"
-                              >
-                                −{formatINR(settings.perk_discount_paise)} Off
-                              </button>
-                            )}
 
                           {isActiveStatus(order.status) && (
                             <button
@@ -2012,73 +1942,7 @@ export default function Counter() {
               <div className="card space-y-3 p-5">
                 <div className="flex items-center gap-2">
                   <Gift className="h-5 w-5 text-red" />
-                  <h2 className="h-display text-xl">Post-Meal Review Discount (Counter-Verified)</h2>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-cream/60 px-3 py-2 text-sm font-bold">
-                    <input
-                      type="checkbox"
-                      checked={settings.perk_enabled}
-                      onChange={(e) => setSettings({ ...settings, perk_enabled: e.target.checked })}
-                      className="h-4 w-4 accent-red"
-                    />
-                    Enable Perk Offer
-                  </label>
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-brown">Discount (₹)</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={200}
-                      value={Math.round(settings.perk_discount_paise / 100)}
-                      onChange={(e) =>
-                        setSettings({ ...settings, perk_discount_paise: Math.max(0, Number(e.target.value)) * 100 })
-                      }
-                      className="mt-0.5 h-10 w-full rounded-xl border border-line bg-cream/60 px-3 text-sm font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-brown">Min Order (₹)</label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={2000}
-                      value={Math.round(settings.perk_min_order_paise / 100)}
-                      onChange={(e) =>
-                        setSettings({ ...settings, perk_min_order_paise: Math.max(0, Number(e.target.value)) * 100 })
-                      }
-                      className="mt-0.5 h-10 w-full rounded-xl border border-line bg-cream/60 px-3 text-sm font-bold"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="mb-1.5 text-[11px] font-bold uppercase text-brown">
-                    Pick a catchy headline preset (or write your own)
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {PERK_HEADLINES.map((hl, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setSettings({ ...settings, perk_headline: hl })}
-                        className={`rounded-full border px-3 py-1 text-[11px] font-bold ${
-                          settings.perk_headline === hl
-                            ? 'border-red bg-red text-cream'
-                            : 'border-line bg-cream text-char'
-                        }`}
-                      >
-                        Preset {idx + 1}
-                      </button>
-                    ))}
-                  </div>
-                  <textarea
-                    rows={2}
-                    value={settings.perk_headline}
-                    onChange={(e) => setSettings({ ...settings, perk_headline: e.target.value })}
-                    className="mt-2 w-full resize-none rounded-xl border border-line bg-cream/60 p-2.5 text-sm outline-none focus:border-red"
-                  />
+                  <h2 className="h-display text-xl">Store settings</h2>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -2108,17 +1972,13 @@ export default function Counter() {
                   type="button"
                   onClick={() =>
                     handleSaveSettings({
-                      perk_enabled: settings.perk_enabled,
-                      perk_discount_paise: settings.perk_discount_paise,
-                      perk_min_order_paise: settings.perk_min_order_paise,
-                      perk_headline: settings.perk_headline,
                       pause_message: settings.pause_message,
                       whatsapp_number: settings.whatsapp_number,
                     })
                   }
                   className="btn-red !min-h-[40px] !py-2 !text-sm"
                 >
-                  Save Perk &amp; Store Settings
+                  Save settings
                 </button>
               </div>
 
