@@ -44,6 +44,8 @@ export interface OrderRecord {
   review_submitted_at?: string | null;
   review_verified?: boolean;
   wa_updates?: boolean;
+  served_at?: string | null;
+  session_id?: string | null;
   cancel_reason: string;
   accepted_at?: string | null;
   ready_at?: string | null;

@@ -79,12 +79,15 @@ import { KotReceipt } from '../components/KotReceipt';
 import { CounterKds } from '../components/CounterKds';
 import { CounterPosDrawer } from '../components/CounterPosDrawer';
 import { CounterQrStudio } from '../components/CounterQrStudio';
+import { CounterBills, useBills } from '../components/CounterBills';
+import { CounterRewards } from '../components/CounterRewards';
+import { staffServe } from '../lib/engage';
 import { CounterCustomerDrawer } from '../components/CounterCustomerDrawer';
 import { store } from '../lib/storage';
 import { asset } from '../lib/asset';
 import { business } from '../data/business';
 
-type Tab = 'orders' | 'customers' | 'reports' | 'stock' | 'feedback' | 'qrs';
+type Tab = 'orders' | 'bills' | 'rewards' | 'customers' | 'reports' | 'stock' | 'feedback' | 'qrs';
 type OrderView = 'live' | 'history';
 type HistoryRange = 'all' | 'today' | '7d' | '30d' | 'custom';
 type HistoryStatus = 'all' | 'completed' | 'cancelled' | 'active';
@@ -557,6 +560,16 @@ export default function Counter() {
       setMenuItems((prev) => prev.map((m) => (m.id === item.id ? { ...m, price_paise: item.price_paise } : m)));
       setErrToast(err instanceof Error ? err.message : 'Price update failed.');
     }
+  };
+
+  // Running bills: reload whenever any order changes
+  const orderKey = useMemo(() => orders.map((o) => `${o.id}${o.updated_at ?? ''}`).join(), [orders]);
+  const bills = useBills(authed && isSupabaseConfigured, orderKey, soundOn);
+  const openBills = bills.list?.filter((b) => b.status === 'open') ?? [];
+  const asking = openBills.filter((b) => b.assist_at || b.bill_at).length;
+  const serveOrder = async (id: string) => {
+    setBusyId(id);
+    try { await staffServe(id); await loadOrders(); } catch (err) { setErrToast(err instanceof Error ? err.message : 'Update failed.'); } finally { setBusyId(null); }
   };
 
   const counts = useMemo(() => {
@@ -1035,10 +1048,12 @@ export default function Counter() {
           <div className="hscroll mx-auto flex max-w-6xl gap-1 px-4 pb-2.5">
             {([
               ['orders', `Orders (${counts.active})`, Clock],
+              ...(isSupabaseConfigured ? [['bills', asking ? `Bills (${openBills.length}) · ${asking} asking` : `Bills (${openBills.length})`, Wallet] as const] : []),
               ['customers', `Customers (${allCustomers.length})`, Users],
               ['reports', 'Reports', IndianRupee],
               ['stock', 'Menu & Settings', UtensilsCrossed],
               ['feedback', unreadFeedbackCount ? `Feedback (${unreadFeedbackCount})` : 'Feedback', MessageSquare],
+              ...(isSupabaseConfigured ? [['rewards', 'Rewards', Gift] as const] : []),
               ['qrs', 'Table QRs', QrCode],
             ] as const).map(([id, label, Icon]) => (
               <button
@@ -1476,7 +1491,9 @@ export default function Counter() {
                                 Perk −{formatINR(order.discount_paise)}
                               </div>
                             )}
-                            {order.payment_status === 'paid' ? (
+                            {order.session_id ? (
+                              <button type="button" onClick={() => setTab('bills')} className="mt-1 min-h-[32px] rounded-full bg-cream px-3 text-xs font-extrabold text-char tap">{order.payment_status === 'paid' ? '✓ Paid' : 'Open bill'}</button>
+                            ) : order.payment_status === 'paid' ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -1575,7 +1592,12 @@ export default function Counter() {
                               <Sparkles className="h-4 w-4" /> Mark Ready
                             </button>
                           )}
-                          {order.status === 'ready' && (
+                          {order.status === 'ready' && order.session_id && (
+                            <button type="button" disabled={busy} onClick={() => (order.served_at ? setTab('bills') : serveOrder(order.id))} className="btn flex-1 !min-h-[42px] bg-char !py-2 !text-sm text-cream">
+                              <CheckCircle2 className="h-4 w-4" /> {order.served_at ? 'Served · take payment' : 'Mark served'}
+                            </button>
+                          )}
+                          {order.status === 'ready' && !order.session_id && (
                             <button
                               type="button"
                               disabled={busy}
@@ -2113,6 +2135,8 @@ export default function Counter() {
           )}
 
           {/* ── TAB 6: 4-TABLE & STANDEE QR STUDIO ── */}
+          {tab === 'bills' && <CounterBills list={bills.list} reload={async () => { await Promise.all([bills.load(), loadOrders()]); }} onError={setErrToast} />}
+          {tab === 'rewards' && <CounterRewards onError={setErrToast} />}
           {tab === 'qrs' && <CounterQrStudio />}
         </main>
       </div>
@@ -2209,7 +2233,7 @@ export default function Counter() {
       {/* Full-Screen Dark KDS Mode */}
       {kdsOpen && (
         <CounterKds
-          orders={orders}
+          orders={orders.filter((o) => !o.served_at)}
           nowMs={nowMs}
           busyId={busyId}
           wakeLocked={wakeLocked}
@@ -2217,7 +2241,7 @@ export default function Counter() {
           onRefresh={loadOrders}
           onAccept={(id) => actOrder(id, { status: 'preparing' })}
           onReady={(id) => actOrder(id, { status: 'ready' })}
-          onComplete={(id) => actOrder(id, { status: 'completed' })}
+          onComplete={(id) => (orders.find((o) => o.id === id)?.session_id ? serveOrder(id) : actOrder(id, { status: 'completed' }))}
           onPrint={handlePrintKot}
         />
       )}

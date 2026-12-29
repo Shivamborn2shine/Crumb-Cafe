@@ -102,7 +102,8 @@ alter table public.orders
   add column if not exists review_code text not null default '',
   add column if not exists review_submitted_at timestamptz,
   add column if not exists review_verified boolean not null default false,
-  add column if not exists wa_updates boolean not null default false;
+  add column if not exists wa_updates boolean not null default false,
+  add column if not exists served_at timestamptz;
 
 -- Replace legacy mobile check so walk-in counter orders can leave mobile blank
 do $$
@@ -346,6 +347,7 @@ as $$
     'review_submitted_at', o.review_submitted_at,
     'review_verified', o.review_verified,
     'wa_updates', o.wa_updates,
+    'served_at', o.served_at,
     'cancel_reason', o.cancel_reason,
     'accepted_at', o.accepted_at,
     'ready_at', o.ready_at,
@@ -535,7 +537,8 @@ begin
   select count(*) into v_active_count
   from public.orders o
   where o.mobile = v_clean_mobile
-    and o.status in ('received', 'preparing', 'ready');
+    and o.status in ('received', 'preparing', 'ready')
+    and o.served_at is null; -- served rounds of an open bill do not block the next round
 
   if v_active_count >= 3 then
     raise exception 'MAX_ACTIVE_ORDERS';

@@ -21,6 +21,8 @@ import { DemoBadge, DietMark } from '../components/bits';
 import { getTable } from '../lib/table';
 import { WhatsAppCheckout } from '../components/WhatsAppCheckout';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { SmartCheckout } from '../components/SmartCheckout';
+import { useEngage } from '../lib/engage';
 import {
   getLatestActiveOrder,
   getSavedProfile,
@@ -64,6 +66,7 @@ export default function Tray() {
   } = useTray();
   const { t, lang } = useI18n();
   const nav = useNavigate();
+  const { config: engage, ready: engageReady } = useEngage();
 
   const [confirmClear, setConfirmClear] = useState(false);
   const qrTable = getTable() ?? '';
@@ -182,7 +185,7 @@ export default function Tray() {
         {t(isSupabaseConfigured ? 'tray_note' : 'wa_note')}
       </p>
 
-      {activeOrder && (
+      {activeOrder && !engage && (
         <Link
           to={`/order/${activeOrder.id}`}
           className="mt-4 flex items-center justify-between rounded-2xl border border-red/25 bg-red/5 px-4 py-3 text-sm font-bold text-char tap hover:bg-red/10"
@@ -297,8 +300,8 @@ export default function Tray() {
           </ul>
 
           {/* Summary Bar */}
-          <div className="card mt-5 p-5">
-            <div className="flex items-baseline justify-between">
+          <div className={engage ? 'mt-3' : 'card mt-5 p-5'}>
+            <div className={`flex items-baseline justify-between ${engage ? 'hidden' : ''}`}>
               <span className="text-sm font-bold text-brown">
                 {t('est_total')} · {count}
               </span>
@@ -311,8 +314,8 @@ export default function Tray() {
                 {formatINR(totalPaise)}
               </motion.span>
             </div>
-            <DemoBadge className="mt-2" />
-            {isSupabaseConfigured && <p className="mt-2 text-xs text-brown">{t('show_staff')}</p>}
+            {!engage && <DemoBadge className="mt-2" />}
+            {isSupabaseConfigured && !engage && <p className="mt-2 text-xs text-brown">{t('show_staff')}</p>}
             <div className="mt-3 flex gap-2">
               <Link to="/menu" className="btn-ghost flex-1">+ {t('nav_menu')}</Link>
               {confirmClear ? (
@@ -353,7 +356,7 @@ export default function Tray() {
           </div>
 
           {/* No live counter connected: the order goes to the cafe on WhatsApp. Otherwise: token checkout. */}
-          {!isSupabaseConfigured ? <WhatsAppCheckout qrTable={qrTable} /> : (
+          {!isSupabaseConfigured ? <WhatsAppCheckout qrTable={qrTable} /> : !engageReady ? <div className="mt-4 h-60 animate-pulse rounded-3xl bg-line/50" /> : engage ? <SmartCheckout qrTable={qrTable} /> : (
           <form onSubmit={openConfirmStep} className="card mt-4 space-y-4 p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="h-display text-xl">{t('ord_checkout')}</h2>

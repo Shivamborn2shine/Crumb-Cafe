@@ -58,6 +58,10 @@ body { @apply bg-cream text-char font-sans antialiased; text-rendering: optimize
     color: #000 !important;
     background: #fff !important;
   }
+  /* A guest saving their receipt (no kitchen ticket on the page) */
+  #receipt, #receipt * { visibility: visible !important; color: #000 !important; }
+  #receipt { position: absolute; left: 0; top: 0; width: 72mm; padding: 3mm 4mm; box-shadow: none !important; background: #fff !important; }
+  #receipt button { display: none !important; }
   .kot-center { text-align: center; }
   .kot-brand { font-size: 14px; font-weight: 900; letter-spacing: 0.08em; }
   .kot-sub { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; margin-top: 2px; }

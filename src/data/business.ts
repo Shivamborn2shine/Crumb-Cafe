@@ -9,6 +9,8 @@ const PLACE_ID = 'ChIJzYqUHwDXCDkRc3KWGafht2A';
 export const business = {
   name: 'Coco Crumb Cafe',
   shortName: 'Coco Crumb',
+  /** Used in WhatsApp links. Override with SITE_URL if the address changes. */
+  siteUrl: 'https://cococrumbcafe.vercel.app',
   subtitle: 'Canned desserts',
   tagline: { en: 'Small bites. Big happiness.', hi: 'छोटे बाइट्स। बड़ी ख़ुशी।', hinglish: 'Small bites. Big happiness.' },
   logo: { src: '/brand/logo.webp', large: '/brand/logo.webp' },

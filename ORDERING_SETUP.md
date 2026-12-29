@@ -71,6 +71,19 @@ Redeploy on Vercel.
 
 ---
 
+## 6b. Smart dining flow (rewards, one running bill, check-ins)
+1. In the SQL Editor run `supabase/schema.sql` again, then `supabase/engagement.sql`. Both are safe to re-run. Do this **before** deploying the matching site version.
+2. In MagnetMation make an API key with `messages:send`, `contacts:read` and `webhooks:manage`, and put it in `.vercel/cococrumb.env`.
+3. Run `node scripts/connect-whatsapp.mjs`. It subscribes the site to incoming messages and saves the signing secret in the same file without showing it.
+4. Add the changed values to Vercel and redeploy.
+5. In `/counter` → **Rewards**, choose the amounts and switch on what the owner agrees to. Welcome, feedback, loyalty and general offers all start **off**.
+
+How it fits together: `supabase/engagement.sql` decides every reward and total; `api/session.ts` is the guest's only way in; `api/wa-webhook.ts` recognises a claim from the sender's own WhatsApp; `api/notify.ts` sends updates, check-ins and receipts. Check-ins go out while a counter page is open.
+
+To use the engine for another cafe: run the same SQL in its own database, set its details in `src/data/business.ts`, and set its rules in `/counter`.
+
+---
+
 ## 7. Security Summary
 - **Server-side pricing only:** Client sends only `menuItemId` + `qty`; Postgres reads real prices from `menu_items`.
 - **Zero anonymous PII leak:** `anon` has NO `SELECT` on `orders` or `order_items`. Customers can only read a single order via `get_order_status(uuid)` with masked mobile (`••••••4321`).

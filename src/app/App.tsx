@@ -13,12 +13,18 @@ import { setTable } from '../lib/table';
 import { useI18n } from '../i18n/I18n';
 import { getLatestActiveOrder } from '../lib/orderApi';
 import { formatToken, type RecentOrderRef } from '../lib/orderTypes';
+import { useEngage } from '../lib/engage';
+import { EngageProvider } from '../components/EngageProvider';
+import { formatINR } from '../lib/money';
+import { useE } from '../i18n/engage';
 
 const Menu = lazy(() => import('../features/Menu'));
 const Dish = lazy(() => import('../features/Dish'));
 const Craving = lazy(() => import('../features/Craving'));
 const Tray = lazy(() => import('../features/Tray'));
 const OrderToken = lazy(() => import('../features/OrderToken'));
+const Dining = lazy(() => import('../features/Dining'));
+const DiningFeedback = lazy(() => import('../features/DiningFeedback'));
 const Counter = lazy(() => import('../features/Counter'));
 const Review = lazy(() => import('../features/Review'));
 const Privacy = lazy(() => import('../features/Privacy'));
@@ -45,12 +51,22 @@ function ActiveTokenPill() {
   const { pathname } = useLocation();
   const { t } = useI18n();
   const [active, setActive] = useState<RecentOrderRef | null>(null);
+  const { session: visit } = useEngage();
+  const e = useE();
 
   useEffect(() => {
     setActive(getLatestActiveOrder());
   }, [pathname]);
 
-  if (!active || pathname.startsWith('/order') || pathname.startsWith('/counter') || pathname === '/tray') {
+  if (visit?.status === 'open' && visit.orders.some((o) => o.status !== 'cancelled')) {
+    if (pathname.startsWith('/s/') || pathname === '/tray') return null;
+    return (
+      <Link to={`/s/${visit.id}`} className="fixed bottom-20 right-4 z-30 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-char px-4 py-2.5 text-sm font-extrabold text-cream shadow-lift tap md:bottom-5">
+        <span className="h-2 w-2 animate-pulse rounded-full bg-amber" />{e('my_table')} · {formatINR(visit.bill.total_paise)}<ArrowRight className="h-3.5 w-3.5 text-amber" />
+      </Link>
+    );
+  }
+  if (!active || pathname.startsWith('/s/') || pathname.startsWith('/order') || pathname.startsWith('/counter') || pathname === '/tray') {
     return null;
   }
 
@@ -86,6 +102,7 @@ export default function App() {
   }
 
   return (
+    <EngageProvider>
     <div className="min-h-dvh">
       <AnimatePresence>{intro && <Intro onDone={done} />}</AnimatePresence>
       <Header />
@@ -100,6 +117,8 @@ export default function App() {
             <Route path="/tray" element={<Tray />} />
             <Route path="/order" element={<OrderToken />} />
             <Route path="/order/:id" element={<OrderToken />} />
+            <Route path="/s/:id" element={<Dining />} />
+            <Route path="/s/:id/feedback" element={<DiningFeedback />} />
             <Route path="/counter" element={<Counter />} />
             <Route path="/review" element={<Review />} />
             <Route path="/privacy" element={<Privacy />} />
@@ -112,5 +131,6 @@ export default function App() {
       {!focus && <BottomNav />}
       <GoogleHandoff />
     </div>
+    </EngageProvider>
   );
 }

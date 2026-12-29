@@ -272,6 +272,8 @@ interface RawOrderRow {
   review_code?: string;
   review_submitted_at?: string | null;
   review_verified?: boolean;
+  served_at?: string | null;
+  session_id?: string | null;
   cancel_reason: string;
   accepted_at: string | null;
   ready_at: string | null;
@@ -284,7 +286,7 @@ interface RawOrderRow {
 }
 
 const ORDER_SELECT =
-  'id, token_no, order_date, customer_name, mobile, order_type, table_no, note, subtotal_paise, discount_paise, perk_label, total_paise, status, payment_status, payment_method, payment_reference, order_source, marketing_consent, review_code, review_submitted_at, review_verified, cancel_reason, accepted_at, ready_at, completed_at, cancelled_at, expires_at, created_at, updated_at, order_items(id, menu_item_id, name_snapshot, variant_snapshot, unit_price_paise, qty)';
+  '*, order_items(id, menu_item_id, name_snapshot, variant_snapshot, unit_price_paise, qty)';
 
 function mapStaffRow(row: RawOrderRow): OrderRecord {
   const subtotal = row.subtotal_paise && row.subtotal_paise > 0 ? row.subtotal_paise : row.total_paise;
@@ -311,6 +313,8 @@ function mapStaffRow(row: RawOrderRow): OrderRecord {
     review_code: row.review_code ?? '',
     review_submitted_at: row.review_submitted_at ?? null,
     review_verified: Boolean(row.review_verified),
+    served_at: row.served_at ?? null,
+    session_id: row.session_id ?? null,
     cancel_reason: row.cancel_reason,
     accepted_at: row.accepted_at,
     ready_at: row.ready_at,

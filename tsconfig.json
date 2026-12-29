@@ -5,5 +5,5 @@
     "noEmit": true, "isolatedModules": true, "resolveJsonModule": true, "allowImportingTsExtensions": false,
     "noUnusedLocals": true, "noUnusedParameters": true, "types": ["node"]
   },
-  "include": ["src", "api", "tests"]
+  "include": ["src", "api", "server", "tests"]
 }
